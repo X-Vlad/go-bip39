@@ -30,7 +30,7 @@ go get github.com/X-Vlad/go-bip39
 Add this to your `go.mod`:
 
 ```
-replace github.com/tyler-smith/go-bip39 => github.com/X-Vlad/go-bip39 v1.0.0
+replace github.com/tyler-smith/go-bip39 => github.com/X-Vlad/go-bip39 v1.1.0
 ```
 
 ## Usage
