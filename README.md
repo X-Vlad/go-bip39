@@ -1,6 +1,6 @@
 # go-bip39
 
-![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat&logo=go)
+![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Status](https://img.shields.io/badge/Status-Stable-brightgreen.svg)
 [![Go Reference](https://pkg.go.dev/badge/github.com/X-Vlad/go-bip39.svg)](https://pkg.go.dev/github.com/X-Vlad/go-bip39)
@@ -14,7 +14,10 @@ This is a modernized fork of the original [go-bip39](https://github.com/tyler-sm
 ### Changes from the original
 
 - **Fixed typos** in error messages
-- **Updated dependencies**
+- **Updated dependencies** (Go 1.26 or newer is required)
+- **Strict spacing**: words must be separated by exactly one space, anything else is an error instead of a different seed
+- **No secrets in errors**: an unknown word is reported by its position
+- **Safe concurrent use** of the package-wide word list
 
 ## Installation
 
@@ -71,6 +74,10 @@ func main() {
 - `IsMnemonicValid(mnemonic string) bool` - Check if mnemonic is valid
 - `EntropyFromMnemonic(mnemonic string) ([]byte, error)` - Extract entropy from mnemonic
 - `MnemonicToByteArray(mnemonic string, raw ...bool) ([]byte, error)` - Convert mnemonic to byte array
+
+### Non-ASCII mnemonics and passwords
+
+`NewSeed` hashes its input as is and does not apply the NFKD normalization that BIP39 requires. If the mnemonic or password can contain non-ASCII characters, normalize both with `norm.NFKD.String` from `golang.org/x/text/unicode/norm` first, otherwise the seed may differ from other wallets. Do not add this to wallets that were already created without it: their seed would change.
 
 ### Word Lists
 
