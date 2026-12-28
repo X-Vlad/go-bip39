@@ -16,6 +16,7 @@ This is a modernized fork of the original [go-bip39](https://github.com/tyler-sm
 - **Fixed typos** in error messages
 - **Updated dependencies** (Go 1.26 or newer is required)
 - **Strict spacing**: words must be separated by exactly one space, anything else is an error instead of a different seed
+- **NFKD normalization** of the mnemonic and password, as BIP39 requires
 - **No secrets in errors**: an unknown word is reported by its position
 - **Safe concurrent use** of the package-wide word list
 
@@ -30,7 +31,7 @@ go get github.com/X-Vlad/go-bip39
 Add this to your `go.mod`:
 
 ```
-replace github.com/tyler-smith/go-bip39 => github.com/X-Vlad/go-bip39 v1.1.0
+replace github.com/tyler-smith/go-bip39 => github.com/X-Vlad/go-bip39 v1.1.1
 ```
 
 ## Usage
@@ -77,7 +78,9 @@ func main() {
 
 ### Non-ASCII mnemonics and passwords
 
-`NewSeed` hashes its input as is and does not apply the NFKD normalization that BIP39 requires. If the mnemonic or password can contain non-ASCII characters, normalize both with `norm.NFKD.String` from `golang.org/x/text/unicode/norm` first, otherwise the seed may differ from other wallets. Do not add this to wallets that were already created without it: their seed would change.
+`NewSeed` and `NewSeedWithErrorChecking` convert the mnemonic and password to UTF-8 NFKD, as BIP39 requires, so the seed matches other wallets and does not depend on how the text was typed.
+
+Versions before v1.1.1 hashed the input without this step. Their seed is different only if NFKD changes the mnemonic or password (for example a password with `é` or `й`). ASCII input and mnemonics generated with the built-in word lists give the same seed.
 
 ### Word Lists
 

@@ -85,6 +85,8 @@ func TestOfficialTrezorVectors(t *testing.T) {
 			}
 			for _, v := range all[name] {
 				mnemonic := checkVector(t, v[0], "TREZOR", v[2])
+				// the mnemonic exactly as published
+				assertEqualString(t, v[2], hex.EncodeToString(NewSeed(v[1], "TREZOR")))
 				// the Japanese file is not NFKD, there the seed proves the mnemonic
 				if name != "japanese" {
 					assertEqualString(t, v[1], mnemonic)
@@ -95,10 +97,6 @@ func TestOfficialTrezorVectors(t *testing.T) {
 }
 
 func TestOfficialJapaneseVectors(t *testing.T) {
-	const (
-		password     = "\u334d\u30ac\u30d0\u30f4\u30a1\u3071\u3070\u3050\u309e\u3061\u3062\u5341\u4eba\u5341\u8272"
-		passwordNFKD = "\u30e1\u30fc\u30c8\u30eb\u30ab\u3099\u30cf\u3099\u30a6\u3099\u30a1\u306f\u309a\u306f\u3099\u304f\u3099\u309d\u3099\u3061\u3061\u3099\u5341\u4eba\u5341\u8272"
-	)
 	var vectors []struct{ Entropy, Mnemonic, Passphrase, Seed string }
 	readJSON(t, "testdata/test_JP_BIP39.json", &vectors)
 	if len(vectors) != 24 {
@@ -107,13 +105,14 @@ func TestOfficialJapaneseVectors(t *testing.T) {
 
 	useWordList(t, wordlists.Japanese)
 	for _, v := range vectors {
-		assertEqualString(t, password, v.Passphrase)
-		checkVector(t, v.Entropy, passwordNFKD, v.Seed)
+		// both strings exactly as published: not NFKD, ideographic spaces
+		assertEqualString(t, v.Seed, hex.EncodeToString(NewSeed(v.Mnemonic, v.Passphrase)))
+		// the generated mnemonic, also through NewSeedWithErrorChecking
+		checkVector(t, v.Entropy, v.Passphrase, v.Seed)
 
-		// the published form (ideographic spaces, not NFKD) would give another
-		// seed, so it must be refused and not silently accepted
-		if _, err := NewSeedWithErrorChecking(v.Mnemonic, passwordNFKD); err == nil {
-			t.Error("mnemonic that is not NFKD was accepted")
+		// validation is stricter than NewSeed: only single ASCII spaces are allowed
+		if _, err := NewSeedWithErrorChecking(v.Mnemonic, v.Passphrase); err == nil {
+			t.Error("mnemonic with ideographic spaces was accepted")
 		}
 	}
 }
@@ -203,14 +202,14 @@ func TestUnknownWordIsNotLeaked(t *testing.T) {
 	}
 }
 
-// Pins the known deviation from BIP39: input is not converted to NFKD. Changing
-// this changes the seed of existing wallets, so it must never happen by accident.
-func TestNewSeedDoesNotNormalize(t *testing.T) {
-	for password, seed := range map[string]string{
-		"\u0439":       "27764fcba3d6df67a4f8eaa21cf3e8081db2667caa209c39ea47829f88385fc002599f6da2c22be8807473c9daac0bafb8ed357485b0b571dbf1f40e97342b88",
-		"\u0438\u0306": "3d56b96e02857ebef65bd073b9754c5369c27512298d1e89f7571764089e7ce1872d72b6152b2962e7efe0da4d25fdcf59588e57c3d4d935f55adddc9c435ac2", // what BIP39 requires for both
-	} {
+// BIP39 requires NFKD: both forms of the same letter must give the same seed.
+func TestNewSeedNormalizesPassword(t *testing.T) {
+	const seed = "3d56b96e02857ebef65bd073b9754c5369c27512298d1e89f7571764089e7ce1872d72b6152b2962e7efe0da4d25fdcf59588e57c3d4d935f55adddc9c435ac2"
+	for _, password := range []string{"\u0439", "\u0438\u0306"} {
 		assertEqualString(t, seed, hex.EncodeToString(NewSeed(aboutMnemonic, password)))
+		checked, err := NewSeedWithErrorChecking(aboutMnemonic, password)
+		assertNil(t, err)
+		assertEqualString(t, seed, hex.EncodeToString(checked))
 	}
 }
 
